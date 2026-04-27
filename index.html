@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chunk Upload</title>
+</head>
+<body>
+
+<h2>Upload Large Video</h2>
+
+<input type="file" id="fileInput" />
+<br><br>
+
+<button onclick="uploadFile()">Upload</button>
+
+<p id="status"></p>
+
+<script>
+async function uploadFile() {
+
+    const file = document.getElementById('fileInput').files[0];
+    if (!file) {
+        alert("Select file first");
+        return;
+    }
+
+    const chunkSize = 5 * 1024 * 1024; // 5MB
+    const totalChunks = Math.ceil(file.size / chunkSize);
+
+    document.getElementById('status').innerText = "Uploading...";
+
+    for (let i = 0; i < totalChunks; i++) {
+
+        const start = i * chunkSize;
+        const end = Math.min(start + chunkSize, file.size);
+
+        const chunk = file.slice(start, end);
+
+        await fetch('http://localhost:3000/upload-chunk', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/octet-stream',
+                'file-name': file.name,
+                'chunk-index': i
+            },
+            body: chunk
+        });
+
+        let percent = Math.round(((i + 1) / totalChunks) * 100);
+        document.getElementById('status').innerText = `Uploading: ${percent}%`;
+    }
+
+    // ✅ Merge after upload
+    await fetch('http://localhost:3000/merge-chunks', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            fileName: file.name,
+            totalChunks: totalChunks
+        })
+    });
+
+    document.getElementById('status').innerText = "Upload Complete ✅";
+
+    // 🎥 Show video
+    const video = document.createElement('video');
+    video.src = `http://localhost:3000/video/${file.name}`;
+    video.controls = true;
+    video.width = 600;
+
+    document.body.appendChild(video);
+}
+</script>
+
+</body>
+</html>
